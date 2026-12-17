@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Télécommande</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100dvh;color:#fff;background:#14080c;color-scheme:dark;font:17px -apple-system,"SF Pro Display","Segoe UI",sans-serif}
+#fond{position:fixed;inset:-90px;z-index:-1;background:linear-gradient(165deg,#fa2d48,#4a1530 55%,#14080c) center/cover;filter:blur(60px) saturate(1.8) brightness(.55)}
+main{max-width:420px;min-height:100dvh;margin:auto;padding:calc(env(safe-area-inset-top) + 24px) 28px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;justify-content:center;gap:20px}
+#cadre{aspect-ratio:1;border-radius:14px;overflow:hidden;background:#ffffff1a;box-shadow:0 24px 60px #0008;transition:transform .4s cubic-bezier(.3,1.4,.5,1)}
+#cadre.pause{transform:scale(.84)}
+#art{display:block;width:100%;height:100%;object-fit:cover}
+#art:not([src]){visibility:hidden}
+h1,#artiste{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1{font-size:23px}
+#artiste{font-size:19px;color:#fff9;margin-top:4px}
+#barre{height:7px;border-radius:4px;background:#fff3;overflow:hidden}
+#avance{width:0;height:100%;background:#fffc}
+.temps{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:#fff8;font-variant-numeric:tabular-nums}
+.ctl{display:flex;justify-content:space-around;align-items:center}
+button{width:76px;height:76px;border:0;border-radius:50%;background:none;color:#fff;font:inherit;cursor:pointer;touch-action:manipulation}
+button:active{background:#fff2;transform:scale(.9)}
+svg{width:40px;height:40px;fill:currentColor}
+.grand svg{width:54px;height:54px}
+.petit button{width:auto;min-width:56px;height:44px;padding:0 16px;border-radius:22px;background:#ffffff1a;font-size:15px}
+details{text-align:center;font-size:15px;color:#fff9}
+summary{padding:8px}
+#etat{margin:0;text-align:center;font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div id="fond"></div>
+<main>
+  <div id="cadre" class="pause"><img id="art" alt="Pochette de l’album"></div>
+  <div>
+    <h1 id="titre">Rien en lecture</h1>
+    <p id="artiste">Lance une chanson dans Apple Music</p>
+  </div>
+  <div id="progression" hidden>
+    <div id="barre"><div id="avance"></div></div>
+    <div class="temps"><span id="ecoule"></span><span id="reste"></span></div>
+  </div>
+  <div class="ctl">
+    <button data-c="pc/precedent" aria-label="Précédent"><svg viewBox="0 0 24 24"><path d="M12 6v12L3 12zM21 6v12l-9-6z"/></svg></button>
+    <button class="grand" data-c="pc/playpause" aria-label="Lecture ou pause"><svg viewBox="0 0 24 24"><path id="icone" d="M7 4l14 8-14 8z"/></svg></button>
+    <button data-c="pc/suivant" aria-label="Suivant"><svg viewBox="0 0 24 24"><path d="M3 6l9 6-9 6zM12 6l9 6-9 6z"/></svg></button>
+  </div>
+  <div class="ctl petit">
+    <button data-c="pc/volmoins" aria-label="Baisser le volume">−</button>
+    <button data-c="pc/muet">Muet</button>
+    <button data-c="pc/volplus" aria-label="Monter le volume">+</button>
+  </div>
+  <details>
+    <summary>Contrôler l’iPhone</summary>
+    <div class="ctl petit">
+      <button data-c="iphone/precedent">Précédent</button>
+      <button data-c="iphone/playpause">Pause</button>
+      <button data-c="iphone/suivant">Suivant</button>
+    </div>
+    <p id="msg"></p>
+  </details>
+  <p id="etat" role="status"></p>
+</main>
+<script>
+const k = new URLSearchParams(location.search).get('k');
+const $ = id => document.getElementById(id);
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const HORS_LIGNE = 'PC injoignable : vérifie le Wi-Fi et que le serveur tourne.';
+let art = '';
+
+async function maj() {
+  try {
+    const r = await fetch(`/info?k=${k}`);
+    if (!r.ok) { $('etat').textContent = 'Clé refusée : rouvre l’adresse affichée par le PC.'; return; }
+    const i = await r.json();
+    $('titre').textContent = i.titre || 'Rien en lecture';
+    $('artiste').textContent = i.titre ? i.artiste : 'Lance une chanson dans Apple Music';
+    $('cadre').classList.toggle('pause', !i.lecture);
+    $('icone').setAttribute('d', i.lecture ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4l14 8-14 8z');
+    if ((i.art || '') !== art) {
+      art = i.art || '';
+      const url = `/pochette?k=${k}&v=${art}`;
+      if (art) $('art').src = url; else $('art').removeAttribute('src');
+      $('fond').style.backgroundImage = art ? `url("${url}")` : '';
+    }
+    $('progression').hidden = !i.duree;
+    if (i.duree) {
+      $('avance').style.width = `${100 * i.position / i.duree}%`;
+      $('ecoule').textContent = mmss(i.position);
+      $('reste').textContent = '-' + mmss(i.duree - i.position);
+    }
+    $('etat').textContent = '';
+  } catch { $('etat').textContent = HORS_LIGNE; }
+}
+
+document.querySelectorAll('[data-c]').forEach(b => b.onclick = async () => {
+  try {
+    const r = await fetch(`/${b.dataset.c}?k=${k}`, {method: 'POST'});
+    if (b.dataset.c.startsWith('iphone')) $('msg').textContent = await r.text();
+    setTimeout(maj, 300);
+  } catch { $('etat').textContent = HORS_LIGNE; }
+});
+
+(async function boucle() { await maj(); setTimeout(boucle, 1000); })();
+</script>
+</html>
