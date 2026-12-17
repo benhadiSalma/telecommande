@@ -1,16 +1,31 @@
 # Télécommande Apple Music
 
-Contrôle la musique de ton PC Windows depuis ton téléphone, sur le même Wi-Fi.
-Il faut Python 3.11 ou plus récent.
+Contrôle la musique de ton PC Windows depuis ton téléphone, sur le même Wi-Fi,
+avec une icône d'app sur l'écran d'accueil. Aucune commande à taper.
 
-## Version avec recherche (recommandée)
-Nécessite l'application Apple Music (Microsoft Store), en anglais.
+## Installation (une seule fois)
 
-    py -m pip install -r requirements.txt
-    py apple-music-remote.py
+1. Sur le PC, double-clique sur **Installer.bat**.
+   - Si Python manque, il s'installe tout seul : relance alors Installer.bat.
+   - Windows demande une autorisation pour le pare-feu : clique sur **Oui**.
+2. Une page avec un **QR code** s'ouvre sur le PC. Scanne-le avec le téléphone.
+3. Ajoute la page à l'écran d'accueil :
+   - **iPhone** : dans Safari, bouton **Partager** puis **« Sur l'écran d'accueil »**.
+   - **Android** : dans Chrome, menu ⋮ puis **« Ajouter à l'écran d'accueil »**.
 
-Ouvre ensuite sur ton téléphone l'adresse affichée.
-Pas de mot de passe : à utiliser seulement sur un Wi-Fi de confiance.
+Ensuite, il suffit de toucher l'icône **Télécommande** sur le téléphone.
+La télécommande démarre toute seule à chaque allumage du PC, sans fenêtre.
+
+## Bon à savoir
+
+- Il faut l'application Apple Music (Microsoft Store). La recherche marche
+  avec l'interface d'Apple Music en anglais.
+- Pas de mot de passe : à utiliser seulement sur un Wi-Fi de confiance.
+- Si l'icône ne marche plus un jour, l'adresse du PC a sans doute changé :
+  relance Installer.bat et rescanne le QR code. Pour éviter ça, réserve une
+  adresse IP fixe pour le PC dans les réglages de ta box.
+- Pour tout enlever : double-clique sur **Desinstaller.bat**.
+- Revoir le QR code à tout moment : http://localhost:8765/connecter sur le PC.
 
 ## Version simple (sans recherche)
 Marche aussi avec Apple Music dans le navigateur.

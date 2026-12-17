@@ -80,7 +80,10 @@ PAGE = r"""<!doctype html><html lang=en><meta charset=utf-8>
 <meta name=apple-mobile-web-app-status-bar-style content=black-translucent>
 <meta name=apple-mobile-web-app-title content="Music Remote">
 <meta name=theme-color content="#000">
-<title>Apple Music Remote</title>
+<link rel=manifest href=/manifest.json>
+<link rel=apple-touch-icon href=/icone.png>
+<link rel=icon href=/icone.png>
+<title>Télécommande</title>
 <style>
 :root{--acc:#ff4e6b;--dim:rgba(255,255,255,.58);--faint:rgba(255,255,255,.12);
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--tab:54px;--mini:62px}
@@ -1430,6 +1433,56 @@ def _json_bytes(value) -> bytes:
 
 PAGE_BYTES = PAGE.encode()
 
+# Lets the phone add the remote to its home screen as an app icon.
+MANIFEST_BYTES = _json_bytes({
+    "name": "Télécommande Apple Music", "short_name": "Télécommande",
+    "start_url": "/", "scope": "/", "display": "standalone",
+    "background_color": "#000000", "theme_color": "#000000",
+    "icons": [{"src": "/icone.png", "sizes": "512x512", "type": "image/png",
+               "purpose": "any"}],
+})
+
+
+def _icon_bytes() -> bytes:
+    import os
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "icone.png"), "rb") as f:
+            return f.read()
+    except OSError:
+        return b""
+
+
+ICON_BYTES = _icon_bytes()
+
+# Shown on the PC: a QR code the phone scans once, plus how to add the icon.
+CONNECT_PAGE = r"""<!doctype html><html lang=fr><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Connecter le téléphone</title><link rel=icon href=/icone.png>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;font:18px/1.45 "Segoe UI",system-ui,sans-serif;
+  color:#fff;background:linear-gradient(160deg,#fb5c74,#7a5cfa)}
+.c{background:#fff;color:#111;border-radius:22px;padding:34px 40px;max-width:560px;box-shadow:0 20px 60px #0005;text-align:center}
+h1{margin:0 0 6px;font-size:1.6rem}#qr{display:inline-block;padding:14px;margin:14px 0}
+#url{font:600 1.15rem Consolas,monospace;background:#f1f1f4;border-radius:10px;padding:8px 12px;display:inline-block}
+ol{text-align:left;margin:18px 0 0;padding-left:1.3em}li{margin:6px 0}small{color:#666}
+</style>
+<div class=c>
+  <h1>Télécommande prête ✅</h1>
+  <div>Scanne ce code avec l'appareil photo du téléphone :</div>
+  <div id=qr></div>
+  <div>ou tape cette adresse : <span id=url>__URL__</span></div>
+  <ol>
+    <li><b>iPhone</b> : ouvre le lien dans <b>Safari</b>, touche <b>Partager</b> ⬆️ puis <b>« Sur l'écran d'accueil »</b>.</li>
+    <li><b>Android</b> : dans <b>Chrome</b>, menu ⋮ puis <b>« Ajouter à l'écran d'accueil »</b>.</li>
+    <li>C'est fini : l'icône <b>Télécommande</b> s'ouvre comme une app.</li>
+  </ol>
+  <p><small>Le téléphone doit être sur le même Wi-Fi que ce PC. Tu peux fermer cette page.</small></p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>try{new QRCode(document.getElementById('qr'),{text:"__URL__",width:240,height:240})}
+catch(e){document.getElementById('qr').style.display='none'}</script>
+</html>"""
+
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"        # keep-alive: no TCP handshake per tap
@@ -1484,6 +1537,21 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, PAGE_BYTES, "text/html; charset=utf-8", "no-cache")
         elif path == "/events":
             self._events()
+        elif path == "/manifest.json":
+            self._send(200, MANIFEST_BYTES, "application/manifest+json", "no-cache")
+        elif path == "/icone.png":
+            if ICON_BYTES:
+                self._send(200, ICON_BYTES, "image/png", "public, max-age=86400")
+            else:
+                self._send(404)
+        elif path == "/connecter":
+            try:
+                address = lan_ip()
+            except OSError:
+                address = "IP-DU-PC"
+            url = f"http://{address}:{self.server.server_address[1]}/"
+            self._send(200, CONNECT_PAGE.replace("__URL__", url).encode(),
+                       "text/html; charset=utf-8")
         elif path == "/status":
             self._send(200, _json_bytes(HUB.snapshot()), "application/json; charset=utf-8")
         elif path.startswith("/artwork"):
